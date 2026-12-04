@@ -1520,6 +1520,43 @@
                     </div>
                 </div>
 
+                <!-- Excel-Style Find & Replace Bar (Controlled by Notification -> Advance Option) -->
+                <div id="statement-find-replace-box" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-2.5 space-y-2 no-print">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-extrabold text-slate-900 flex items-center space-x-1.5">
+                            <i data-lucide="replace" class="w-3.5 h-3.5 text-indigo-700"></i>
+                            <span id="fr-scope-label">Find &amp; Replace (Master / Bank / Cash Wallet)</span>
+                        </span>
+                        <div class="flex items-center space-x-3">
+                            <label class="flex items-center space-x-1 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                                <input type="checkbox" id="fr-match-case" onchange="highlightStatementMatches()" class="rounded border-slate-400">
+                                <span>Match Case</span>
+                            </label>
+                            <button type="button" onclick="clearStatementFindReplace()" class="text-[10px] font-bold text-slate-500 hover:text-slate-900 underline">Clear</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input type="text" id="fr-find-input" oninput="highlightStatementMatches()" onkeydown="if(event.key==='Enter'){event.preventDefault();findNextInStatement();}" placeholder="Find (merchant, category, mode, remarks, ID)..."
+                            class="bg-white border border-slate-400 rounded-lg px-2.5 py-1 text-xs text-slate-900 focus:outline-none focus:border-indigo-600">
+                        <input type="text" id="fr-replace-input" onkeydown="if(event.key==='Enter'){event.preventDefault();replaceInStatement(false);}" placeholder="Replace with..."
+                            class="bg-white border border-slate-400 rounded-lg px-2.5 py-1 text-xs text-slate-900 focus:outline-none focus:border-indigo-600">
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span id="fr-match-status" class="text-[11px] font-bold text-slate-700">0 matches</span>
+                        <div class="flex items-center space-x-1.5">
+                            <button type="button" onclick="findNextInStatement()" class="bg-slate-800 hover:bg-black text-white px-2.5 py-1 rounded-lg text-[11px] font-bold transition">
+                                Find Next
+                            </button>
+                            <button type="button" onclick="replaceInStatement(false)" class="bg-indigo-700 hover:bg-indigo-800 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold transition">
+                                Replace
+                            </button>
+                            <button type="button" onclick="replaceInStatement(true)" class="bg-emerald-700 hover:bg-emerald-800 text-white px-2.5 py-1 rounded-lg text-[11px] font-bold transition">
+                                Replace All
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <div id="between-periods-container" class="grid grid-cols-2 gap-2 pt-1 hidden">
                     <div>
                         <label class="block text-[10px] text-slate-600 mb-0.5">From Date (DD-MM-YYYY)</label>
@@ -1543,6 +1580,10 @@
                     <button id="inspect-share-btn" onclick="shareMasterStatementPDF()" class="bg-amber-600 hover:bg-amber-700 text-white py-1.5 px-3 rounded text-xs font-bold shadow flex items-center space-x-1 transition" title="Share Statement PDF">
                         <i data-lucide="share-2" class="w-3.5 h-3.5"></i>
                         <span>Share PDF</span>
+                    </button>
+                    <button type="button" id="btn-smart-record-toggle" onclick="toggleSmartRecordActiveMode()" class="hidden bg-amber-500 hover:bg-amber-600 text-slate-950 py-1.5 px-3 rounded text-xs font-extrabold shadow flex items-center space-x-1 transition" title="Toggle Smart Record Paste Mode">
+                        <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+                        <span id="smart-record-mode-btn-text">Smart Record: OFF</span>
                     </button>
                 </div>
             </div>
@@ -1583,7 +1624,21 @@
                 <h2 id="multi-record-title" class="text-base sm:text-lg font-extrabold tracking-tight text-indigo-950 uppercase">MULTI-RECORD TRANSACTION ENTRY (STANDARD STATEMENT FORMAT)</h2>
                 <p id="multi-record-subtitle" class="text-xs font-semibold text-slate-600">Select Month & Year, then enter day number (1–31) or leave blank for today's date.</p>
             </div>
-            <div class="flex items-center space-x-2">
+            <div class="flex flex-wrap items-center gap-1.5 sm:space-x-2">
+                <button type="button" id="btn-multi-undo" onclick="undoMultiRecordAction()" disabled
+                    class="bg-slate-200 hover:bg-slate-300 disabled:opacity-40 disabled:cursor-not-allowed text-slate-900 px-2.5 py-1.5 rounded-lg text-xs font-bold shadow flex items-center space-x-1 transition"
+                    title="Undo last Multi-Record change (Ctrl+Z, up to 20 steps)">
+                    <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+                    <span>Undo</span>
+                    <span id="multi-undo-count" class="text-[10px] font-mono">(0)</span>
+                </button>
+                <button type="button" id="btn-multi-redo" onclick="redoMultiRecordAction()" disabled
+                    class="bg-slate-200 hover:bg-slate-300 disabled:opacity-40 disabled:cursor-not-allowed text-slate-900 px-2.5 py-1.5 rounded-lg text-xs font-bold shadow flex items-center space-x-1 transition"
+                    title="Redo Multi-Record change (Ctrl+Y)">
+                    <i data-lucide="redo-2" class="w-3.5 h-3.5"></i>
+                    <span>Redo</span>
+                    <span id="multi-redo-count" class="text-[10px] font-mono">(0)</span>
+                </button>
                 <button type="button" onclick="addMultiRecordRow()" class="bg-indigo-700 hover:bg-indigo-800 text-white px-3 py-1.5 rounded-lg text-xs font-bold shadow flex items-center space-x-1 transition">
                     <i data-lucide="plus" class="w-3.5 h-3.5"></i><span>+ Add Row</span>
                 </button>
@@ -1660,6 +1715,24 @@
                     <span class="bg-slate-800 px-2 py-0.5 rounded border border-slate-700">"Correcting [S.No] row"</span>
                     <span class="bg-slate-800 px-2 py-0.5 rounded border border-slate-700">"Save All"</span>
                 </div>
+            </div>
+        </div>
+
+<div id="smart-record-guide-banner" class="hidden bg-amber-50 border-b-2 border-amber-400 px-5 py-2.5 text-xs text-slate-900">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1">
+                    <p class="font-extrabold text-amber-950 uppercase tracking-wide flex items-center gap-1.5">
+                        <span>Smart Record Paste Format Guide (Follow Before Pasting Column-by-Column)</span>
+                    </p>
+                    <ul class="list-disc pl-5 space-y-0.5 text-[11px] text-slate-800">
+                        <li><strong>Date Column:</strong> Enter <code>DD-MM-YYYY</code> (e.g., <code>05-12-2026</code>) or day number <code>1–31</code> (e.g., <code>5</code> uses selected Month &amp; Year; blank auto-fills current/selected date).</li>
+                        <li><strong>Amount Column (+ / −):</strong> Prefix <code>+</code> for Credit / Receipt (e.g., <code>+1500</code> or <code>+1,500.00</code>) or <code>-</code> for Debit / Payment (e.g., <code>-750</code> or <code>-750.50</code>). Plain positive numbers keep the row's Dr./Cr. type.</li>
+                        <li><strong>Auto-Fetch:</strong> Pasting <code>+</code>/<code>-</code> in Amount automatically sets <strong>Dr./Cr.</strong>, picks default Category (<strong>General Receipt</strong> for <code>+</code> / Cr., <strong>General Payment</strong> for <code>-</code> / Dr.), and recalculates <strong>Closing Balance</strong> row-by-row.</li>
+                    </ul>
+                </div>
+                <span class="bg-emerald-700 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg shrink-0">
+                    Smart Record: ON
+                </span>
             </div>
         </div>
 
@@ -2357,6 +2430,7 @@
             banks: JSON.parse(localStorage.getItem('wowmax_banks')) || [],
             transactions: JSON.parse(localStorage.getItem('wowmax_transactions')) || [],
             cashDrawer: JSON.parse(localStorage.getItem('wowmax_cash_drawer')) || { enabled: false, name: 'Physical Cash Wallet', balance: 0, openingDate: '18-11-2026' },
+            findReplaceEnabled: localStorage.getItem('wowmax_find_replace_enabled') === 'true',
             particularsList: JSON.parse(localStorage.getItem('wowmax_particulars')) || [
                 'General Payment', 'General Receipt'
             ],
@@ -4103,6 +4177,7 @@ Object.assign(BASE_EN_I18N, {
             localStorage.setItem('wowmax_banks', JSON.stringify(appData.banks));
             localStorage.setItem('wowmax_transactions', JSON.stringify(appData.transactions));
             localStorage.setItem('wowmax_cash_drawer', JSON.stringify(appData.cashDrawer));
+            localStorage.setItem('wowmax_find_replace_enabled', appData.findReplaceEnabled ? 'true' : 'false');
             localStorage.setItem('wowmax_particulars', JSON.stringify(appData.particularsList));
             localStorage.setItem('wowmax_cat_groups', JSON.stringify(appData.categoryGroups));
             localStorage.setItem('wowmax_cat_charge_heads', JSON.stringify(appData.categoryChargeHeadsMap || {}));
@@ -7246,6 +7321,7 @@ Object.assign(BASE_EN_I18N, {
                 document.getElementById('statement-total-records').textContent = `Total Ledger Entries: ${totalTxnCount} (Across ${monthsList.length} Month${monthsList.length > 1 ? 's' : ''})`;
                 document.getElementById('statement-net-sum').textContent = t('net_closing_bal', { val: formatCurrency(runningBalance || 0, 2) });
             }
+            if (typeof syncFindReplaceVisibility === 'function') syncFindReplaceVisibility();
         }
 
         function startFieldVoiceInput(fieldId) {
@@ -10224,6 +10300,7 @@ Object.assign(BASE_EN_I18N, {
                 multiRecordRows.push(createEmptyMultiRow());
             }
 
+            resetMultiRecordHistory(multiRecordRows);
             renderMultiRecordTable();
             modal.classList.remove('hidden');
             lucide.createIcons();
@@ -10298,12 +10375,14 @@ Object.assign(BASE_EN_I18N, {
             multiRecordRows.forEach(row => {
                 row.formattedDate = resolveMultiRecordDate(row.rawDateInput);
             });
+            pushMultiRecordSnapshot(multiRecordRows);
             renderMultiRecordTable();
             lucide.createIcons();
         }
 
         function addMultiRecordRow() {
             multiRecordRows.push(createEmptyMultiRow());
+            pushMultiRecordSnapshot(multiRecordRows);
             renderMultiRecordTable();
             lucide.createIcons();
         }
@@ -10311,6 +10390,7 @@ Object.assign(BASE_EN_I18N, {
         function removeMultiRecordRow(idx) {
             if (multiRecordRows.length <= 1) return;
             multiRecordRows.splice(idx, 1);
+            pushMultiRecordSnapshot(multiRecordRows);
             renderMultiRecordTable();
             lucide.createIcons();
         }
@@ -10358,6 +10438,7 @@ Object.assign(BASE_EN_I18N, {
                 }
             }
             row.amount = cleaned;
+            scheduleMultiAmountHistorySnapshot();
             recalculateMultiRecordBalancesOnly();
         }
 
@@ -10401,6 +10482,7 @@ Object.assign(BASE_EN_I18N, {
             } else {
                 row[field] = value;
             }
+            pushMultiRecordSnapshot(multiRecordRows);
             renderMultiRecordTable();
             lucide.createIcons();
         }
@@ -10753,6 +10835,36 @@ Object.assign(BASE_EN_I18N, {
                             <label class="flex items-center space-x-2.5 cursor-pointer">
                                 <span id="market-roll-toggle-label" class="text-xs font-bold text-rose-400 w-16 text-right">Disabled</span>
                                 <input type="checkbox" id="fullscreen-market-roll-toggle" onchange="toggleMarketRollBar(this.checked); updateNotifAdvanceDropdownSummary();" class="sr-only peer">
+                                <div class="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600 relative shadow-inner"></div>
+                            </label>
+                        </div>
+
+                        <div class="flex items-center justify-between bg-slate-900/95 hover:bg-slate-800/90 px-3.5 py-2.5 rounded-xl border border-slate-800 transition" title="Enable Excel-style Find & Replace in Master, Bank & Physical Cash statements">
+                            <div class="flex items-center space-x-2.5">
+                                <i data-lucide="replace" class="w-4 h-4 text-sky-400"></i>
+                                <div>
+                                    <span class="text-xs font-semibold text-slate-200 block">Find &amp; Replace (Master / Bank / Cash)</span>
+                                    <span class="text-[10px] text-slate-400 block">Excel-style bulk find &amp; replace in statements</span>
+                                </div>
+                            </div>
+                            <label class="flex items-center space-x-2.5 cursor-pointer">
+                                <span id="find-replace-toggle-label" class="text-xs font-bold text-rose-400 w-16 text-right">Disabled</span>
+                                <input type="checkbox" id="notif-advance-find-replace-toggle" onchange="toggleFindReplaceSetting(this.checked); updateNotifAdvanceDropdownSummary();" class="sr-only peer">
+                                <div class="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600 relative shadow-inner"></div>
+                            </label>
+                        </div>
+
+                        <div class="flex items-center justify-between bg-slate-900/95 hover:bg-slate-800/90 px-3.5 py-2.5 rounded-xl border border-slate-800 transition" title="Enable or disable Smart Record column-wise paste mode in Multi-Record for Master Statement">
+                            <div class="flex items-center space-x-2.5">
+                                <i data-lucide="wand-2" class="w-4 h-4 text-emerald-400"></i>
+                                <div>
+                                    <span class="text-xs font-semibold text-slate-200 block">Smart Record (Multi-Record Paste)</span>
+                                    <span class="text-[10px] text-slate-400 block">Shows Smart Record ON/OFF button in Master Statement</span>
+                                </div>
+                            </div>
+                            <label class="flex items-center space-x-2.5 cursor-pointer">
+                                <span id="smart-record-adv-toggle-label" class="text-xs font-bold text-rose-400 w-16 text-right">Disabled</span>
+                                <input type="checkbox" id="notif-advance-smart-record-toggle" onchange="toggleSmartRecordSettingFromAdvance(this.checked); updateNotifAdvanceDropdownSummary();" class="sr-only peer">
                                 <div class="w-11 h-6 bg-slate-700 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600 relative shadow-inner"></div>
                             </label>
                         </div>
@@ -11716,7 +11828,8 @@ Object.assign(BASE_EN_I18N, {
             const notifOn = Boolean(document.getElementById('fullscreen-notif-enabled-toggle')?.checked);
             const remOn = Boolean(document.getElementById('fullscreen-reminder-enabled-toggle')?.checked);
             const rollOn = Boolean(document.getElementById('fullscreen-market-roll-toggle')?.checked);
-            const activeCount = [notifOn, remOn, rollOn].filter(Boolean).length;
+            const frOn = Boolean(appData.findReplaceEnabled);
+            const activeCount = [notifOn, remOn, rollOn, frOn].filter(Boolean).length;
             badge.textContent = activeCount > 0 ? `${activeCount} Active` : 'All Off';
             badge.className = activeCount > 0
                 ? 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
@@ -11730,6 +11843,7 @@ Object.assign(BASE_EN_I18N, {
             if (toggle) toggle.checked = marketFeedState.enabled;
             updateMarketRollToggleUI();
             updateNotificationToggleUI();
+            if (typeof syncFindReplaceVisibility === 'function') syncFindReplaceVisibility();
             updateNotifAdvanceDropdownSummary();
             renderFullscreenNotifications();
             modal.classList.remove('hidden');
@@ -14473,6 +14587,672 @@ Object.assign(BASE_EN_I18N, {
             renderMultiRecordTable();
             if (typeof lucide !== 'undefined') lucide.createIcons();
         }
+
+        // =========================================================================
+        // 1. LIMITED UNDO / REDO ENGINE FOR MULTI-RECORD ENTRY (MAX 20 STEPS)
+        // =========================================================================
+        const MULTI_RECORD_HISTORY_LIMIT = 20;
+        let multiRecordUndoStack = [];
+        let multiRecordRedoStack = [];
+        let isApplyingMultiHistory = false;
+        let multiAmountSnapshotTimer = null;
+
+        function pushMultiRecordSnapshot(rowsSnapshot) {
+            if (isApplyingMultiHistory) return;
+            const serialized = JSON.stringify(rowsSnapshot || []);
+            const lastTop = multiRecordUndoStack[multiRecordUndoStack.length - 1];
+            if (lastTop === serialized) return;
+
+            multiRecordUndoStack.push(serialized);
+            if (multiRecordUndoStack.length > MULTI_RECORD_HISTORY_LIMIT + 1) {
+                multiRecordUndoStack.shift();
+            }
+            multiRecordRedoStack = [];
+            updateMultiUndoRedoButtons();
+        }
+
+        function scheduleMultiAmountHistorySnapshot() {
+            if (isApplyingMultiHistory) return;
+            if (multiAmountSnapshotTimer) clearTimeout(multiAmountSnapshotTimer);
+            multiAmountSnapshotTimer = setTimeout(() => {
+                pushMultiRecordSnapshot(multiRecordRows);
+            }, 450);
+        }
+
+        function resetMultiRecordHistory(initialRows = []) {
+            if (multiAmountSnapshotTimer) clearTimeout(multiAmountSnapshotTimer);
+            multiRecordUndoStack = [JSON.stringify(initialRows || [])];
+            multiRecordRedoStack = [];
+            updateMultiUndoRedoButtons();
+        }
+
+        function undoMultiRecordAction() {
+            if (multiAmountSnapshotTimer) {
+                clearTimeout(multiAmountSnapshotTimer);
+                multiAmountSnapshotTimer = null;
+                pushMultiRecordSnapshot(multiRecordRows);
+            }
+            if (multiRecordUndoStack.length <= 1) {
+                showToast("Nothing to undo in Multi-Record.");
+                return;
+            }
+            const currentState = multiRecordUndoStack.pop();
+            multiRecordRedoStack.push(currentState);
+            if (multiRecordRedoStack.length > MULTI_RECORD_HISTORY_LIMIT) {
+                multiRecordRedoStack.shift();
+            }
+
+            const previousState = JSON.parse(multiRecordUndoStack[multiRecordUndoStack.length - 1]);
+            applyMultiRecordSnapshot(previousState);
+            showToast(`Undid action (${multiRecordUndoStack.length - 1} undo step(s) left).`);
+        }
+
+        function redoMultiRecordAction() {
+            if (multiRecordRedoStack.length === 0) {
+                showToast("Nothing to redo in Multi-Record.");
+                return;
+            }
+            const nextStateStr = multiRecordRedoStack.pop();
+            multiRecordUndoStack.push(nextStateStr);
+            if (multiRecordUndoStack.length > MULTI_RECORD_HISTORY_LIMIT + 1) {
+                multiRecordUndoStack.shift();
+            }
+
+            const nextState = JSON.parse(nextStateStr);
+            applyMultiRecordSnapshot(nextState);
+            showToast(`Redid action (${multiRecordRedoStack.length} redo step(s) left).`);
+        }
+
+        function applyMultiRecordSnapshot(rowsData) {
+            isApplyingMultiHistory = true;
+            try {
+                multiRecordRows = Array.isArray(rowsData) && rowsData.length > 0
+                    ? rowsData
+                    : [createEmptyMultiRow()];
+                renderMultiRecordTable();
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+                updateMultiUndoRedoButtons();
+            } finally {
+                isApplyingMultiHistory = false;
+            }
+        }
+
+        function updateMultiUndoRedoButtons() {
+            const undoBtn = document.getElementById('btn-multi-undo');
+            const redoBtn = document.getElementById('btn-multi-redo');
+            const undoCnt = document.getElementById('multi-undo-count');
+            const redoCnt = document.getElementById('multi-redo-count');
+
+            const availableUndos = Math.max(0, multiRecordUndoStack.length - 1);
+            const availableRedos = multiRecordRedoStack.length;
+
+            if (undoBtn) undoBtn.disabled = availableUndos === 0;
+            if (redoBtn) redoBtn.disabled = availableRedos === 0;
+            if (undoCnt) undoCnt.textContent = `(${availableUndos})`;
+            if (redoCnt) redoCnt.textContent = `(${availableRedos})`;
+        }
+
+        document.addEventListener('keydown', (e) => {
+            const modal = document.getElementById('modal-multi-record');
+            if (!modal || modal.classList.contains('hidden')) return;
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                if (e.shiftKey) redoMultiRecordAction();
+                else undoMultiRecordAction();
+            } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+                e.preventDefault();
+                redoMultiRecordAction();
+            }
+        });
+
+        // =========================================================================
+        // 2. EXCEL-STYLE FIND & REPLACE (MASTER, BANK & PHYSICAL CASH STATEMENTS)
+        // =========================================================================
+        let statementFindCursor = -1;
+
+        function isCurrentStatementScopeSupported() {
+            if (!currentInspectedBankId) return true; // Master Statement
+            if (currentInspectedBankId === 'cash_drawer') return true; // Physical Cash Wallet
+            return appData.banks.some(b => b.id === currentInspectedBankId); // Individual Bank
+        }
+
+        function toggleFindReplaceSetting(forcedState) {
+            const chk = document.getElementById('notif-advance-find-replace-toggle');
+            const enabled = typeof forcedState === 'boolean' ? forcedState : Boolean(chk && chk.checked);
+            appData.findReplaceEnabled = enabled;
+            saveData();
+            syncFindReplaceVisibility();
+            showToast(enabled
+                ? "Find & Replace enabled in Master, Bank & Cash Wallet statements."
+                : "Find & Replace disabled.");
+        }
+
+        function syncFindReplaceVisibility() {
+            const chk = document.getElementById('notif-advance-find-replace-toggle');
+            const lbl = document.getElementById('find-replace-toggle-label');
+            const isEnabled = Boolean(appData.findReplaceEnabled);
+
+            if (chk) chk.checked = isEnabled;
+            if (lbl) {
+                lbl.textContent = isEnabled ? 'Enabled' : 'Disabled';
+                lbl.className = isEnabled
+                    ? 'text-xs font-bold text-emerald-400 w-16 text-right'
+                    : 'text-xs font-bold text-rose-400 w-16 text-right';
+            }
+
+            const box = document.getElementById('statement-find-replace-box');
+            if (!box) return;
+
+            const shouldShow = isEnabled && isCurrentStatementScopeSupported();
+            box.classList.toggle('hidden', !shouldShow);
+
+            const scopeLbl = document.getElementById('fr-scope-label');
+            if (scopeLbl) {
+                if (!currentInspectedBankId) {
+                    scopeLbl.textContent = 'Find & Replace — Master Statement';
+                } else if (currentInspectedBankId === 'cash_drawer') {
+                    scopeLbl.textContent = `Find & Replace — ${appData.cashDrawer.name || 'Physical Cash Wallet'}`;
+                } else {
+                    const bObj = appData.banks.find(b => b.id === currentInspectedBankId);
+                    scopeLbl.textContent = `Find & Replace — ${bObj ? bObj.bankName : 'Bank Statement'}`;
+                }
+            }
+
+            if (!shouldShow) {
+                statementFindCursor = -1;
+            } else {
+                highlightStatementMatches();
+            }
+        }
+
+        function clearStatementFindReplace() {
+            const fIn = document.getElementById('fr-find-input');
+            const rIn = document.getElementById('fr-replace-input');
+            if (fIn) fIn.value = '';
+            if (rIn) rIn.value = '';
+            statementFindCursor = -1;
+            highlightStatementMatches();
+        }
+
+        function getScopedStatementTransactions() {
+            if (!currentInspectedBankId) {
+                const incCash = document.getElementById('master-include-cash')?.checked ?? true;
+                return appData.transactions.filter(t => incCash ? true : t.bankId !== 'cash_drawer');
+            }
+            return appData.transactions.filter(t => t.bankId === currentInspectedBankId);
+        }
+
+        function buildStatementSearchRegex(query, matchCase) {
+            if (!query) return null;
+            const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            return new RegExp(escaped, matchCase ? 'g' : 'gi');
+        }
+
+        function highlightStatementMatches() {
+            const query = document.getElementById('fr-find-input')?.value || '';
+            const matchCase = document.getElementById('fr-match-case')?.checked || false;
+            const statusEl = document.getElementById('fr-match-status');
+            const scoped = getScopedStatementTransactions();
+
+            if (!query) {
+                statementFindCursor = -1;
+                if (statusEl) statusEl.textContent = '0 matches';
+                return [];
+            }
+
+            const regex = buildStatementSearchRegex(query, matchCase);
+            const searchableFields = ['name', 'particulars', 'type', 'remarks', 'comment', 'txnId', 'mobile'];
+            const matchedIds = [];
+
+            scoped.forEach(txn => {
+                const hit = searchableFields.some(field => {
+                    const val = String(txn[field] || '');
+                    regex.lastIndex = 0;
+                    return regex.test(val);
+                });
+                if (hit) matchedIds.push(txn.id);
+            });
+
+            if (statusEl) {
+                statusEl.textContent = matchedIds.length > 0
+                    ? `${matchedIds.length} matching transaction(s)`
+                    : '0 matches';
+            }
+            return matchedIds;
+        }
+
+        function findNextInStatement() {
+            const matches = highlightStatementMatches();
+            if (!matches.length) {
+                showToast("No matching records found.");
+                return;
+            }
+            statementFindCursor = (statementFindCursor + 1) % matches.length;
+            const targetTxn = appData.transactions.find(t => t.id === matches[statementFindCursor]);
+            const searchBox = document.getElementById('statement-search-input');
+            if (searchBox && targetTxn) {
+                searchBox.value = targetTxn.name || targetTxn.particulars || '';
+                updateAccountInspectionView();
+            }
+            const statusEl = document.getElementById('fr-match-status');
+            if (statusEl) {
+                statusEl.textContent = `Match ${statementFindCursor + 1} of ${matches.length}`;
+            }
+            showToast(`Match ${statementFindCursor + 1} of ${matches.length}`);
+        }
+
+        function replaceInStatement(replaceAll = false) {
+            if (!appData.findReplaceEnabled || !isCurrentStatementScopeSupported()) {
+                showToast("Enable Find & Replace in Notification -> Advance Option first.");
+                return;
+            }
+
+            const findVal = document.getElementById('fr-find-input')?.value || '';
+            const replaceVal = document.getElementById('fr-replace-input')?.value ?? '';
+            const matchCase = document.getElementById('fr-match-case')?.checked || false;
+
+            if (!findVal) {
+                showToast("Enter text to find first.");
+                return;
+            }
+
+            const regex = buildStatementSearchRegex(findVal, matchCase);
+            const searchableFields = ['name', 'particulars', 'type', 'remarks', 'comment', 'txnId', 'mobile'];
+            const scopedIds = new Set(getScopedStatementTransactions().map(t => t.id));
+
+            let replacedCount = 0;
+            for (const txn of appData.transactions) {
+                if (!scopedIds.has(txn.id)) continue;
+
+                let changedInRow = false;
+                for (const field of searchableFields) {
+                    const currentVal = String(txn[field] || '');
+                    regex.lastIndex = 0;
+                    if (regex.test(currentVal)) {
+                        regex.lastIndex = 0;
+                        txn[field] = currentVal.replace(regex, replaceVal);
+                        changedInRow = true;
+                        if (!replaceAll) break;
+                    }
+                }
+                if (changedInRow) {
+                    replacedCount++;
+                    if (!replaceAll) break;
+                }
+            }
+
+            if (replacedCount === 0) {
+                showToast("No matching text found to replace.");
+                return;
+            }
+
+            saveData();
+            updateAccountInspectionView();
+            if (typeof renderDashboard === 'function') renderDashboard();
+            if (typeof renderSearchList === 'function') renderSearchList();
+            highlightStatementMatches();
+            showToast(`Replaced in ${replacedCount} transaction(s).`);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            syncFindReplaceVisibility();
+            updateNotifAdvanceDropdownSummary();
+        });
 </script>
+
+<script>
+(function () {
+    const SMART_REC_ENABLED_KEY = 'wowmax_smart_record_enabled';
+    if (typeof appData !== 'undefined' && appData.smartRecordEnabled === undefined) {
+        appData.smartRecordEnabled = localStorage.getItem(SMART_REC_ENABLED_KEY) === 'true';
+    }
+    window.isSmartRecordModeOn = window.isSmartRecordModeOn || false;
+
+    function isMasterStatementContext() {
+        const inspectVisible = !document.getElementById('modal-account-inspect')?.classList.contains('hidden');
+        const mrVisible = !document.getElementById('modal-multi-record')?.classList.contains('hidden');
+        if (mrVisible && typeof multiRecordContextBankId !== 'undefined') {
+            return !multiRecordContextBankId;
+        }
+        if (inspectVisible && typeof currentInspectedBankId !== 'undefined') {
+            return !currentInspectedBankId;
+        }
+        return (typeof currentInspectedBankId === 'undefined' || !currentInspectedBankId);
+    }
+
+    window.syncSmartRecordAdvanceUI = function () {
+        const enabled = Boolean(typeof appData !== 'undefined' && appData.smartRecordEnabled);
+        const chk = document.getElementById('notif-advance-smart-record-toggle');
+        const lbl = document.getElementById('smart-record-adv-toggle-label');
+        if (chk) chk.checked = enabled;
+        if (lbl) {
+            lbl.textContent = enabled ? 'Enabled' : 'Disabled';
+            lbl.className = `text-xs font-bold ${enabled ? 'text-emerald-400' : 'text-rose-400'} w-16 text-right`;
+        }
+        if (!enabled) {
+            window.isSmartRecordModeOn = false;
+        }
+        window.updateSmartRecordStatementButton();
+        window.renderSmartRecordGuideBanner();
+    };
+
+    window.toggleSmartRecordSettingFromAdvance = function (checked) {
+        if (typeof appData !== 'undefined') {
+            appData.smartRecordEnabled = Boolean(checked);
+            try {
+                localStorage.setItem(SMART_REC_ENABLED_KEY, appData.smartRecordEnabled ? 'true' : 'false');
+            } catch (_) {}
+            if (typeof saveData === 'function') saveData();
+        }
+        window.syncSmartRecordAdvanceUI();
+        if (typeof showToast === 'function') {
+            showToast(appData.smartRecordEnabled
+                ? 'Smart Record enabled in Advance Option. Open Master Statement to toggle ON/OFF.'
+                : 'Smart Record disabled in Advance Option.');
+        }
+    };
+
+    window.updateSmartRecordStatementButton = function () {
+        const btn = document.getElementById('btn-smart-record-toggle');
+        const txt = document.getElementById('smart-record-mode-btn-text');
+        if (!btn) return;
+        const enabled = Boolean(typeof appData !== 'undefined' && appData.smartRecordEnabled);
+        const isMaster = isMasterStatementContext();
+        if (!enabled || !isMaster) {
+            btn.classList.add('hidden');
+            return;
+        }
+        btn.classList.remove('hidden');
+        if (txt) txt.textContent = window.isSmartRecordModeOn ? 'Smart Record: ON' : 'Smart Record: OFF';
+        btn.className = window.isSmartRecordModeOn
+            ? 'bg-emerald-600 hover:bg-emerald-700 text-white py-1.5 px-3 rounded text-xs font-extrabold shadow flex items-center space-x-1 transition'
+            : 'bg-amber-500 hover:bg-amber-600 text-slate-950 py-1.5 px-3 rounded text-xs font-extrabold shadow flex items-center space-x-1 transition';
+    };
+
+    window.renderSmartRecordGuideBanner = function () {
+        const banner = document.getElementById('smart-record-guide-banner');
+        if (!banner) return;
+        const show = Boolean(typeof appData !== 'undefined' && appData.smartRecordEnabled && window.isSmartRecordModeOn);
+        banner.classList.toggle('hidden', !show);
+    };
+
+    window.toggleSmartRecordActiveMode = function () {
+        if (typeof appData === 'undefined' || !appData.smartRecordEnabled) {
+            if (typeof showToast === 'function') showToast('Please enable Smart Record under Notification → Advance Option first.');
+            return;
+        }
+        window.isSmartRecordModeOn = !window.isSmartRecordModeOn;
+        window.updateSmartRecordStatementButton();
+        window.renderSmartRecordGuideBanner();
+
+        if (window.isSmartRecordModeOn) {
+            const mrModal = document.getElementById('modal-multi-record');
+            if (mrModal && mrModal.classList.contains('hidden') && typeof openMultiRecordModal === 'function') {
+                openMultiRecordModal();
+            } else if (typeof renderMultiRecordTable === 'function') {
+                renderMultiRecordTable();
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            }
+            window.renderSmartRecordGuideBanner();
+            if (typeof showToast === 'function') {
+                showToast('Smart Record is ON — follow the Date & Amount (+ / −) paste guide above the table.');
+            }
+        } else {
+            if (typeof showToast === 'function') showToast('Smart Record is OFF.');
+        }
+    };
+
+    function parseSignedAmountValue(rawText, fallbackDrCr) {
+        const str = String(rawText ?? '').trim();
+        if (!str) return { amountStr: '', amountNum: 0, drCr: fallbackDrCr || 'Dr', hasSign: false };
+        const hasPlus = str.startsWith('+');
+        const hasMinus = str.startsWith('-');
+        const numericPart = str.replace(/[^0-9.]/g, '');
+        const firstDot = numericPart.indexOf('.');
+        const cleanNumStr = firstDot !== -1
+            ? numericPart.slice(0, firstDot + 1) + numericPart.slice(firstDot + 1).replace(/\./g, '')
+            : numericPart;
+        const parsedNum = parseFloat(cleanNumStr);
+        const amountNum = isNaN(parsedNum) ? 0 : Math.abs(parsedNum);
+
+        let drCr = fallbackDrCr || 'Dr';
+        let hasSign = false;
+        if (hasPlus) {
+            drCr = 'Cr';
+            hasSign = true;
+        } else if (hasMinus) {
+            drCr = 'Dr';
+            hasSign = true;
+        }
+        return {
+            amountStr: cleanNumStr,
+            amountNum,
+            drCr,
+            hasSign
+        };
+    }
+
+    function applyDefaultCategoryForDrCr(rowObj, drCr) {
+        if (!rowObj || typeof appData === 'undefined' || !Array.isArray(appData.particularsList)) return;
+        const preferred = drCr === 'Cr' ? 'General Receipt' : 'General Payment';
+        if (appData.particularsList.includes(preferred)) {
+            rowObj.particulars = preferred;
+            return;
+        }
+        if (appData.categoryGroups) {
+            const match = appData.particularsList.find(p => appData.categoryGroups[p] === drCr);
+            if (match) rowObj.particulars = match;
+        }
+    }
+
+    function normalizeDateForSmartPaste(rawDate) {
+        const s = String(rawDate ?? '').trim();
+        if (!s) return '';
+        const slashMatch = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+        if (slashMatch) {
+            const dd = slashMatch[1].padStart(2, '0');
+            const mm = slashMatch[2].padStart(2, '0');
+            let yy = slashMatch[3];
+            if (yy.length === 2) yy = '20' + yy;
+            return `${dd}-${mm}-${yy}`;
+        }
+        const isoMatch = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+        if (isoMatch) {
+            return `${isoMatch[3].padStart(2, '0')}-${isoMatch[2].padStart(2, '0')}-${isoMatch[1]}`;
+        }
+        return s;
+    }
+
+    function tagMultiRecordInputsForSmartPaste() {
+        const tbody = document.getElementById('multi-record-tbody');
+        if (!tbody) return;
+        tbody.querySelectorAll('tr').forEach((tr) => {
+            tr.querySelectorAll('[data-mr-field]').forEach((el) => {
+                const field = el.getAttribute('data-mr-field');
+                if (field === 'date') el.setAttribute('data-smart-col', 'date');
+                else if (field === 'particulars') el.setAttribute('data-smart-col', 'category');
+                else if (field === 'type') el.setAttribute('data-smart-col', 'mode');
+                else if (field === 'name') el.setAttribute('data-smart-col', 'merchant');
+                else if (field === 'drCr') el.setAttribute('data-smart-col', 'drcr');
+                else if (field === 'amount') el.setAttribute('data-smart-col', 'amount');
+            });
+        });
+    }
+
+    document.addEventListener('input', function (e) {
+        if (!window.isSmartRecordModeOn || typeof appData === 'undefined' || !appData.smartRecordEnabled) return;
+        const el = e.target;
+        if (!el || el.getAttribute('data-mr-field') !== 'amount') return;
+        const tr = el.closest('tr');
+        const tbody = document.getElementById('multi-record-tbody');
+        if (!tr || !tbody || typeof multiRecordRows === 'undefined') return;
+        const rowIdx = Array.from(tbody.querySelectorAll('tr')).indexOf(tr);
+        const rowObj = multiRecordRows[rowIdx];
+        if (!rowObj) return;
+
+        const parsed = parseSignedAmountValue(el.value, rowObj.drCr);
+        if (parsed.hasSign) {
+            rowObj.drCr = parsed.drCr;
+            applyDefaultCategoryForDrCr(rowObj, parsed.drCr);
+            rowObj.amount = parsed.amountStr;
+            if (typeof pushMultiRecordSnapshot === 'function') pushMultiRecordSnapshot(multiRecordRows);
+            if (typeof renderMultiRecordTable === 'function') {
+                renderMultiRecordTable();
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+            }
+        }
+    }, true);
+
+    document.addEventListener('paste', function (e) {
+        if (!window.isSmartRecordModeOn || typeof appData === 'undefined' || !appData.smartRecordEnabled) return;
+        const el = e.target;
+        if (!el || !el.closest('#modal-multi-record')) return;
+        const col = el.getAttribute('data-smart-col') || el.getAttribute('data-mr-field');
+        const tr = el.closest('tr');
+        const tbody = document.getElementById('multi-record-tbody');
+        if (!col || !tr || !tbody || typeof multiRecordRows === 'undefined') return;
+
+        const clipboardText = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+        if (!clipboardText.trim()) return;
+
+        const rawLines = clipboardText.split(/\r?\n/);
+        if (rawLines.length > 1 && rawLines[rawLines.length - 1].trim() === '') {
+            rawLines.pop();
+        }
+        if (!rawLines.length) return;
+
+        e.preventDefault();
+        const startIdx = Array.from(tbody.querySelectorAll('tr')).indexOf(tr);
+        if (startIdx < 0) return;
+
+        const colSequence = ['date', 'category', 'mode', 'merchant', 'amount'];
+        const colSeqIdx = colSequence.indexOf(col);
+
+        rawLines.forEach((line, offset) => {
+            const targetIdx = startIdx + offset;
+            while (multiRecordRows.length <= targetIdx && typeof createEmptyMultiRow === 'function') {
+                multiRecordRows.push(createEmptyMultiRow());
+            }
+            const rowObj = multiRecordRows[targetIdx];
+            if (!rowObj) return;
+
+            const tabParts = line.split('\t');
+            const cellVal = (tabParts.length > 1 && colSeqIdx >= 0)
+                ? String(tabParts[colSeqIdx] ?? '').trim()
+                : String(tabParts[0] ?? '').trim();
+
+            if (col === 'date') {
+                const normDate = normalizeDateForSmartPaste(cellVal);
+                rowObj.rawDateInput = normDate;
+                rowObj.formattedDate = typeof resolveMultiRecordDate === 'function'
+                    ? resolveMultiRecordDate(normDate)
+                    : normDate;
+            } else if (col === 'merchant' || col === 'name') {
+                rowObj.name = cellVal;
+            } else if (col === 'mode' || col === 'type') {
+                if (rowObj.bankId !== 'cash_drawer' && Array.isArray(appData.txnTypesList)) {
+                    const foundType = appData.txnTypesList.find(t => t.toLowerCase() === cellVal.toLowerCase());
+                    if (foundType) rowObj.type = foundType;
+                }
+            } else if (col === 'category' || col === 'particulars') {
+                if (Array.isArray(appData.particularsList)) {
+                    const foundCat = appData.particularsList.find(p => p.toLowerCase() === cellVal.toLowerCase());
+                    if (foundCat) {
+                        rowObj.particulars = foundCat;
+                        if (appData.categoryGroups && appData.categoryGroups[foundCat]) {
+                            rowObj.drCr = appData.categoryGroups[foundCat];
+                        }
+                    }
+                }
+            } else if (col === 'drcr' || col === 'drCr') {
+                const upper = cellVal.toUpperCase();
+                if (upper.startsWith('C') || cellVal.startsWith('+')) {
+                    rowObj.drCr = 'Cr';
+                    applyDefaultCategoryForDrCr(rowObj, 'Cr');
+                } else if (upper.startsWith('D') || cellVal.startsWith('-')) {
+                    rowObj.drCr = 'Dr';
+                    applyDefaultCategoryForDrCr(rowObj, 'Dr');
+                }
+            } else if (col === 'amount') {
+                const parsed = parseSignedAmountValue(cellVal, rowObj.drCr);
+                rowObj.amount = parsed.amountStr;
+                if (parsed.hasSign) {
+                    rowObj.drCr = parsed.drCr;
+                    applyDefaultCategoryForDrCr(rowObj, parsed.drCr);
+                }
+            }
+        });
+
+        if (typeof pushMultiRecordSnapshot === 'function') pushMultiRecordSnapshot(multiRecordRows);
+        if (typeof renderMultiRecordTable === 'function') {
+            renderMultiRecordTable();
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+        if (typeof showToast === 'function') {
+            showToast(`Smart Record pasted ${rawLines.length} row(s) into ${col} & auto-updated balances.`);
+        }
+    }, true);
+
+    if (typeof renderMultiRecordTable === 'function' && !window._smartRecRenderWrapped) {
+        window._smartRecRenderWrapped = true;
+        const _origRenderMR = renderMultiRecordTable;
+        renderMultiRecordTable = function () {
+            const res = _origRenderMR.apply(this, arguments);
+            tagMultiRecordInputsForSmartPaste();
+            window.renderSmartRecordGuideBanner();
+            window.updateSmartRecordStatementButton();
+            return res;
+        };
+    }
+
+    if (typeof updateAccountInspectionView === 'function' && !window._smartRecUAVWrapped) {
+        window._smartRecUAVWrapped = true;
+        const _origUAV = updateAccountInspectionView;
+        updateAccountInspectionView = function () {
+            const res = _origUAV.apply(this, arguments);
+            window.updateSmartRecordStatementButton();
+            return res;
+        };
+    }
+
+    if (typeof openNotificationBellModal === 'function' && !window._smartRecNotifWrapped) {
+        window._smartRecNotifWrapped = true;
+        const _origNotifOpen = openNotificationBellModal;
+        openNotificationBellModal = function () {
+            const res = _origNotifOpen.apply(this, arguments);
+            window.syncSmartRecordAdvanceUI();
+            return res;
+        };
+    }
+
+    if (typeof updateNotifAdvanceDropdownSummary === 'function' && !window._smartRecSummaryWrapped) {
+        window._smartRecSummaryWrapped = true;
+        const _origSummary = updateNotifAdvanceDropdownSummary;
+        updateNotifAdvanceDropdownSummary = function () {
+            const res = _origSummary.apply(this, arguments);
+            const badge = document.getElementById('notif-advance-dropdown-summary');
+            if (badge && typeof appData !== 'undefined') {
+                const notifOn = Boolean(document.getElementById('fullscreen-notif-enabled-toggle')?.checked);
+                const remOn = Boolean(document.getElementById('fullscreen-reminder-enabled-toggle')?.checked);
+                const rollOn = Boolean(document.getElementById('fullscreen-market-roll-toggle')?.checked);
+                const frOn = Boolean(appData.findReplaceEnabled);
+                const srOn = Boolean(appData.smartRecordEnabled);
+                const activeCount = [notifOn, remOn, rollOn, frOn, srOn].filter(Boolean).length;
+                badge.textContent = activeCount > 0 ? `${activeCount} Active` : 'All Off';
+                badge.className = activeCount > 0
+                    ? 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                    : 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/20 text-rose-300 border border-rose-500/40';
+            }
+            return res;
+        };
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        window.syncSmartRecordAdvanceUI();
+    });
+    window.syncSmartRecordAdvanceUI();
+})();
+</script>
+
 </body>
 </html>
