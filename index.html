@@ -716,7 +716,7 @@
                         </div>
                         <div>
                             <label class="block text-xs font-semibold text-slate-300 mb-1">Dr./Cr. Format * <span class="text-[9px] text-indigo-300">(Auto)</span></label>
-                            <select id="txn-drcr" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-brand-500">
+                            <select id="txn-drcr" onchange="onDrCrChanged()" required class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-brand-500">
                                 <option value="Dr">Dr. (Payment / Expense)</option>
                                 <option value="Cr">Cr. (Receipt / Income)</option>
                             </select>
@@ -5044,6 +5044,15 @@ Object.assign(BASE_EN_I18N, {
             applyAppLanguage(appData.appLanguage);
             applyAppCurrency(appData.currencySymbol);
             updateProfileUI();
+            if (typeof syncCompanyLogoWatermarksEverywhere === 'function') {
+                syncCompanyLogoWatermarksEverywhere();
+            }
+            if (typeof currentInspectedBankId !== 'undefined') {
+                const inspectModal = document.getElementById('modal-account-inspect');
+                if (inspectModal && !inspectModal.classList.contains('hidden') && typeof inspectAccountTransactions === 'function') {
+                    inspectAccountTransactions(currentInspectedBankId);
+                }
+            }
             closeProfileModal();
             showToast("Profile & company settings saved successfully!");
         }
@@ -5591,6 +5600,29 @@ Object.assign(BASE_EN_I18N, {
             const cat = partSelect.value;
             const group = (appData.categoryGroups && appData.categoryGroups[cat]) || 'Dr';
             drCrSelect.value = group;
+        }
+
+        function onDrCrChanged() {
+            const partSelect = document.getElementById('txn-particulars');
+            const drCrSelect = document.getElementById('txn-drcr');
+            if (!partSelect || !drCrSelect) return;
+
+            const chosenDrCr = drCrSelect.value === 'Cr' ? 'Cr' : 'Dr';
+            const currentCat = partSelect.value;
+            const currentGroup = (appData.categoryGroups && appData.categoryGroups[currentCat]) || null;
+
+            if (currentGroup === chosenDrCr) return;
+
+            const preferredName = chosenDrCr === 'Cr' ? 'General Receipt' : 'General Payment';
+            const options = Array.from(partSelect.options || []);
+            const exactPreferred = options.find(opt => opt.value === preferredName);
+            const matchingGroupOpt = options.find(opt => (appData.categoryGroups && appData.categoryGroups[opt.value]) === chosenDrCr);
+
+            if (exactPreferred) {
+                partSelect.value = exactPreferred.value;
+            } else if (matchingGroupOpt) {
+                partSelect.value = matchingGroupOpt.value;
+            }
         }
 
         function onBankTypeChanged() {
@@ -10336,9 +10368,29 @@ Object.assign(BASE_EN_I18N, {
             if (field === 'rawDateInput') {
                 row.rawDateInput = value;
                 row.formattedDate = resolveMultiRecordDate(value);
+                // Propagate entered/resolved date to subsequent rows so they auto-fetch it
+                for (let r = idx + 1; r < multiRecordRows.length; r++) {
+                    multiRecordRows[r].rawDateInput = value;
+                    multiRecordRows[r].formattedDate = row.formattedDate;
+                }
             } else if (field === 'particulars') {
                 row.particulars = value;
-                row.drCr = appData.categoryGroups[value] || row.drCr;
+                if (appData.categoryGroups && appData.categoryGroups[value]) {
+                    row.drCr = appData.categoryGroups[value];
+                }
+            } else if (field === 'drCr') {
+                const chosenDrCr = value === 'Cr' ? 'Cr' : 'Dr';
+                row.drCr = chosenDrCr;
+                const currentGroup = appData.categoryGroups && appData.categoryGroups[row.particulars];
+                if (currentGroup !== chosenDrCr) {
+                    const preferredCat = chosenDrCr === 'Cr' ? 'General Receipt' : 'General Payment';
+                    if (appData.particularsList.includes(preferredCat)) {
+                        row.particulars = preferredCat;
+                    } else {
+                        const matchedCat = appData.particularsList.find(p => appData.categoryGroups && appData.categoryGroups[p] === chosenDrCr);
+                        if (matchedCat) row.particulars = matchedCat;
+                    }
+                }
             } else if (field === 'bankId') {
                 row.bankId = value;
                 if (value === 'cash_drawer') {
@@ -10351,6 +10403,19 @@ Object.assign(BASE_EN_I18N, {
             }
             renderMultiRecordTable();
             lucide.createIcons();
+        }
+
+        function handleMultiDateCellSelect(idx, inputEl) {
+            const row = multiRecordRows[idx];
+            if (!row) return;
+            row.rawDateInput = '';
+            row.formattedDate = resolveMultiRecordDate('');
+            inputEl.value = '';
+            const daySub = inputEl.parentElement ? inputEl.parentElement.querySelector('.multi-row-date-preview') : null;
+            if (daySub) {
+                const dayName = getDayOfWeekName(row.formattedDate);
+                daySub.textContent = `${row.formattedDate}${dayName ? '-' + dayName : ''}`;
+            }
         }
 
         function getStartingBalanceForMultiRecord() {
@@ -10442,9 +10507,11 @@ Object.assign(BASE_EN_I18N, {
                         <td class="p-1.5 border border-slate-300 text-center font-mono font-bold">${idx + 1}</td>
                         <td class="p-1.5 border border-slate-300">
                             <input type="text" data-mr-field="date" value="${row.rawDateInput}" placeholder="1-31 (Auto: ${effectiveDate})"
+                                onfocus="handleMultiDateCellSelect(${idx}, this)"
+                                onclick="handleMultiDateCellSelect(${idx}, this)"
                                 onchange="updateMultiRowField(${idx}, 'rawDateInput', this.value)"
                                 class="w-full bg-white border border-slate-300 rounded px-2 py-1 font-mono text-xs text-slate-900">
-                            <div class="text-[10px] font-mono text-indigo-800 font-bold mt-0.5">${effectiveDate}${dayName ? '-' + dayName : ''}</div>
+                            <div class="multi-row-date-preview text-[10px] font-mono text-indigo-800 font-bold mt-0.5">${effectiveDate}${dayName ? '-' + dayName : ''}</div>
                         </td>
                         ${sourceSelectHtml}
                         <td class="p-1.5 border border-slate-300">
@@ -10487,6 +10554,18 @@ Object.assign(BASE_EN_I18N, {
             });
 
             document.getElementById('multi-rec-summary-badge').textContent = `Rows: ${multiRecordRows.length} | Projected Closing: ${formatCurrency(runningBal || 0, 2)}`;
+
+            if (!tbody.dataset.arrowGuardBound) {
+                tbody.dataset.arrowGuardBound = 'true';
+                tbody.addEventListener('keydown', function(e) {
+                    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                        const target = e.target;
+                        if (target && target.matches('input, select, textarea')) {
+                            e.preventDefault();
+                        }
+                    }
+                });
+            }
         }
 
         function saveAllMultiRecords() {
@@ -14258,7 +14337,7 @@ Object.assign(BASE_EN_I18N, {
             }
 
             // 5. NAVIGATION: "BACK" / "GO PREVIOUS"
-            if (/^(back|go back|previous|go previous|prev|previous field|previous row)$/.test(lower)) {
+            if (/\b(back|go back|previous|go previous|prev)\b/.test(lower)) {
                 if (lower.includes('row')) {
                     if (multiVoiceRowIdx > 0) {
                         multiVoiceRowIdx--;
@@ -14280,7 +14359,7 @@ Object.assign(BASE_EN_I18N, {
             }
 
             // 6. ADVANCE / RECORD NEXT ROW: "NEXT" / "NEXT ROW" / "NEXT TRANSACTION"
-            if (/^(next|next row|next transaction|record next|done|skip)$/.test(lower)) {
+            if (/\b(next|next row|next transaction|record next|done|skip)\b/.test(lower)) {
                 const isAtRowEnd = multiVoiceFieldIdx >= fields.length - 1;
                 if (lower.includes('row') || lower.includes('transaction') || lower.includes('record') || isAtRowEnd) {
                     multiVoiceRowIdx++;
