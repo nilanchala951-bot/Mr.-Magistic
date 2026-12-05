@@ -2309,7 +2309,7 @@
     </div>
 
     <!-- Custom Prompt Modal -->
-    <div id="modal-custom-prompt" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
+    <div id="modal-custom-prompt" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-[10050] flex items-center justify-center p-4 hidden no-print">
         <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-sm p-6 space-y-4 shadow-2xl">
             <div class="flex justify-between items-center">
                 <h3 id="custom-modal-title" class="text-base font-bold text-white">Add Custom Category</h3>
@@ -2336,21 +2336,47 @@
         </div>
     </div>
 
-    <!-- Remove Mode Selection Modal -->
-    <div id="modal-remove-mode" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
+    <!-- Remove / Edit Mode Selection Modal -->
+    <div id="modal-remove-mode" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-[10050] flex items-center justify-center p-4 hidden no-print">
         <div class="bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-sm p-6 space-y-4 shadow-2xl">
             <div class="flex justify-between items-center">
-                <h3 id="remove-modal-title" class="text-base font-bold text-white">Remove Application Mode</h3>
+                <h3 id="remove-modal-title" class="text-base font-bold text-white">Manage / Remove Option</h3>
                 <button onclick="closeRemoveModeModal()" class="text-slate-400 hover:text-white">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
             <div class="space-y-3">
                 <div>
-                    <label id="remove-modal-label" class="block text-xs font-semibold text-slate-300 mb-1">Select Item to Remove *</label>
-                    <select id="remove-mode-select" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-brand-500"></select>
+                    <label id="remove-modal-label" class="block text-xs font-semibold text-slate-300 mb-1">Select Item *</label>
+                    <select id="remove-mode-select" onchange="onRemoveModalSelectionChange()" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-brand-500"></select>
                 </div>
-                <button type="button" onclick="confirmRemoveMode()" class="w-full bg-rose-600 hover:bg-rose-500 text-white font-semibold py-3 rounded-xl shadow-lg transition">Remove Selected</button>
+                <div id="remove-modal-edit-box" class="hidden bg-slate-800/80 border border-indigo-500/40 rounded-2xl p-3 space-y-2.5">
+                    <div>
+                        <label id="remove-modal-edit-label" class="block text-[11px] font-semibold text-indigo-300 mb-1">Rename Selected Item *</label>
+                        <input type="text" id="remove-modal-rename-input" placeholder="Enter updated name..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-400">
+                    </div>
+                    <div id="remove-modal-edit-group-wrap" class="hidden">
+                        <label class="block text-[11px] font-semibold text-indigo-300 mb-1">Classification Group *</label>
+                        <select id="remove-modal-rename-group" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-400">
+                            <option value="Dr">Dr. Group (Expenses / Payments)</option>
+                            <option value="Cr">Cr. Group (Receipts / Revenues)</option>
+                        </select>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button type="button" onclick="confirmEditModeFromRemoveModal()" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2 rounded-xl text-xs shadow transition">Save Rename</button>
+                        <button type="button" onclick="toggleRemoveModalEditBox(false)" class="px-3 py-2 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-xl text-xs font-semibold transition">Cancel</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5 pt-1">
+                    <button type="button" onclick="toggleRemoveModalEditBox(true)" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-3 rounded-xl shadow-lg transition flex items-center justify-center space-x-1.5">
+                        <i data-lucide="pencil" class="w-4 h-4"></i>
+                        <span>Edit</span>
+                    </button>
+                    <button type="button" onclick="confirmRemoveMode()" class="w-full bg-rose-600 hover:bg-rose-500 text-white font-semibold py-3 rounded-xl shadow-lg transition flex items-center justify-center space-x-1.5">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        <span>Remove</span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
@@ -6509,7 +6535,11 @@ Object.assign(BASE_EN_I18N, {
                 });
             });
 
-            const sortedTxns = [...filtered].sort((a, b) => (a.rawTimestamp || 0) - (b.rawTimestamp || 0));
+            const originalOrderMap = new Map(appData.transactions.map((t, idx) => [t.id, idx]));
+            const sortedTxns = [...filtered].sort((a, b) => {
+                const diff = (a.rawTimestamp || 0) - (b.rawTimestamp || 0);
+                return diff !== 0 ? diff : ((originalOrderMap.get(a.id) ?? 0) - (originalOrderMap.get(b.id) ?? 0));
+            });
 
             // Filter Opening Balances respectfully when search or period filter is active (instead of hiding them unconditionally)
             const activeOpeningBalances = openingBalancesList.filter(ob => {
@@ -6567,9 +6597,12 @@ Object.assign(BASE_EN_I18N, {
                 openingBalancesList.forEach(ob => tempAllOB.push({ date: ob.date, rawTimestamp: ob.rawTimestamp, name: ob.name, amount: ob.amount }));
             }
 
-            tempAllOB.forEach(ob => fullMasterTimeline.push({ isOpening: true, rawTimestamp: ob.rawTimestamp, obObj: ob }));
-            targetTxns.forEach(t => fullMasterTimeline.push({ isOpening: false, rawTimestamp: t.rawTimestamp || 0, txnId: t.id }));
-            fullMasterTimeline.sort((a, b) => a.rawTimestamp - b.rawTimestamp);
+            tempAllOB.forEach(ob => fullMasterTimeline.push({ isOpening: true, rawTimestamp: ob.rawTimestamp, orderIdx: -1, obObj: ob }));
+            targetTxns.forEach(t => fullMasterTimeline.push({ isOpening: false, rawTimestamp: t.rawTimestamp || 0, orderIdx: originalOrderMap.get(t.id) ?? 0, txnId: t.id }));
+            fullMasterTimeline.sort((a, b) => {
+                const diff = a.rawTimestamp - b.rawTimestamp;
+                return diff !== 0 ? diff : (a.orderIdx - b.orderIdx);
+            });
 
             // Map each item (opening balance or transaction ID) to its permanent chronological sequence number (S.No. / J.F. / L.F.)
             let globalSnoMap = {};
@@ -6624,11 +6657,15 @@ Object.assign(BASE_EN_I18N, {
                         isOpening: false,
                         date: t.datetime,
                         rawTimestamp: t.rawTimestamp || 0,
+                        orderIdx: originalOrderMap.get(t.id) ?? 0,
                         txn: t
                     });
                 });
 
-                masterTimeline.sort((a, b) => a.rawTimestamp - b.rawTimestamp);
+                masterTimeline.sort((a, b) => {
+                    const diff = a.rawTimestamp - b.rawTimestamp;
+                    return diff !== 0 ? diff : ((a.orderIdx ?? -1) - (b.orderIdx ?? -1));
+                });
 
                 let netSum = 0;
                 masterTimeline.forEach(item => {
@@ -6831,10 +6868,14 @@ Object.assign(BASE_EN_I18N, {
                         isOpening: false,
                         date: t.datetime,
                         rawTimestamp: t.rawTimestamp || 0,
+                        orderIdx: originalOrderMap.get(t.id) ?? 0,
                         txn: t
                     });
                 });
-                masterTimeline.sort((a, b) => a.rawTimestamp - b.rawTimestamp);
+                masterTimeline.sort((a, b) => {
+                    const diff = a.rawTimestamp - b.rawTimestamp;
+                    return diff !== 0 ? diff : ((a.orderIdx ?? -1) - (b.orderIdx ?? -1));
+                });
 
                 let journalDisplaySno = 1;
                 masterTimeline.forEach(item => {
@@ -7604,11 +7645,20 @@ Object.assign(BASE_EN_I18N, {
             let targetName = '';
 
             let existingImportant = false;
+            let existingIndex = -1;
+            let preservedTimestamp = null;
+            let existingExtras = {};
             if (editId) {
-                // If editing existing transaction, first remove/reverse its old balance effect
-                const oldTxn = appData.transactions.find(item => item.id === editId);
-                if (oldTxn) existingImportant = Boolean(oldTxn.isImportant);
+                // If editing existing transaction, preserve its exact slot/timestamp on same date so S.No. never shifts
+                existingIndex = appData.transactions.findIndex(item => item.id === editId);
+                const oldTxn = existingIndex !== -1 ? appData.transactions[existingIndex] : null;
                 if (oldTxn) {
+                    existingImportant = Boolean(oldTxn.isImportant);
+                    const { id, bankId: _b, bankName: _bn, bankType: _bt, particulars: _p, chargeHead: _ch, datetime: _dt, name: _nm, mobile: _mb, type: _tp, amount: _am, drCr: _dc, txnId: _ti, remarks: _rm, rawTimestamp: _rt, closingBalance: _cb, isImportant: _imp, ...restFields } = oldTxn;
+                    existingExtras = restFields;
+                    if ((oldTxn.datetime || '').trim() === dateStr && typeof oldTxn.rawTimestamp === 'number') {
+                        preservedTimestamp = oldTxn.rawTimestamp;
+                    }
                     if (oldTxn.bankId === 'cash_drawer') {
                         if (oldTxn.drCr === 'Cr') appData.cashDrawer.balance -= Number(oldTxn.amount);
                         else appData.cashDrawer.balance += Number(oldTxn.amount);
@@ -7619,16 +7669,19 @@ Object.assign(BASE_EN_I18N, {
                             else oldBank.balance += Number(oldTxn.amount);
                         }
                     }
-                    appData.transactions = appData.transactions.filter(item => item.id !== editId);
                 }
             }
+
+            const finalTimestamp = preservedTimestamp !== null ? preservedTimestamp : parsedTimestamp;
+            let updatedTxnObj = null;
 
             if (bankId === 'cash_drawer') {
                 targetName = appData.cashDrawer.name || 'Physical Cash Drawer';
                 if (drCr === 'Cr') appData.cashDrawer.balance += amount;
                 else appData.cashDrawer.balance -= amount;
 
-                appData.transactions.push({
+                updatedTxnObj = {
+                    ...existingExtras,
                     id: editId || ('t_' + Date.now()),
                     bankId: 'cash_drawer',
                     bankName: targetName,
@@ -7643,17 +7696,18 @@ Object.assign(BASE_EN_I18N, {
                     drCr,
                     txnId: txnIdVal || ('VOUCHER' + Math.floor(1000 + Math.random() * 9000)),
                     remarks: remarksVal,
-                    rawTimestamp: parsedTimestamp,
+                    rawTimestamp: finalTimestamp,
                     closingBalance: appData.cashDrawer.balance,
                     isImportant: existingImportant
-                });
+                };
             } else {
                 const bank = appData.banks.find(b => b.id === bankId);
                 if (!bank) return;
                 if (drCr === 'Cr') bank.balance += amount;
                 else bank.balance -= amount;
 
-                appData.transactions.push({
+                updatedTxnObj = {
+                    ...existingExtras,
                     id: editId || ('t_' + Date.now()),
                     bankId,
                     bankName: bank.bankName,
@@ -7668,13 +7722,26 @@ Object.assign(BASE_EN_I18N, {
                     drCr,
                     txnId: txnIdVal || ('TXN' + Math.floor(100000 + Math.random() * 900000)),
                     remarks: remarksVal,
-                    rawTimestamp: parsedTimestamp,
+                    rawTimestamp: finalTimestamp,
                     closingBalance: bank.balance,
                     isImportant: existingImportant
-                });
+                };
             }
 
-            appData.transactions.sort((a, b) => (a.rawTimestamp || 0) - (b.rawTimestamp || 0));
+            if (editId && existingIndex !== -1) {
+                appData.transactions[existingIndex] = updatedTxnObj;
+            } else {
+                appData.transactions.push(updatedTxnObj);
+            }
+
+            // Stable chronological sort: preserves exact sequential order for same-date transactions
+            appData.transactions = appData.transactions
+                .map((t, idx) => ({ t, idx }))
+                .sort((a, b) => {
+                    const diff = (a.t.rawTimestamp || 0) - (b.t.rawTimestamp || 0);
+                    return diff !== 0 ? diff : a.idx - b.idx;
+                })
+                .map(entry => entry.t);
             saveData();
             
             const currentSelectedMonth = document.getElementById('fast-target-month')?.value;
@@ -10121,23 +10188,64 @@ Object.assign(BASE_EN_I18N, {
                 });
             }
 
-            appData.transactions.sort((a, b) => (a.rawTimestamp || 0) - (b.rawTimestamp || 0));
+            appData.transactions = appData.transactions
+                .map((t, idx) => ({ t, idx }))
+                .sort((a, b) => {
+                    const diff = (a.t.rawTimestamp || 0) - (b.t.rawTimestamp || 0);
+                    return diff !== 0 ? diff : a.idx - b.idx;
+                })
+                .map(entry => entry.t);
             saveData();
             closeOcrReviewModal();
             showToast(`Transaction recorded successfully!`);
             switchView('home');
         }
 
-        function promptCustomParticular() {
+        let activeManageModeType = 'category';
+        let activeMultiRecordRowIdx = null;
+
+        function syncMultiRecordRowsAfterOptionChange(kind, oldVal, newVal, newGroup) {
+            if (!Array.isArray(multiRecordRows)) return;
+            const fallbackCat = appData.particularsList[0] || 'General Payment';
+            const fallbackApp = appData.txnTypesList.find(t => t !== 'Cash') || 'UPI (Google Pay)';
+            multiRecordRows.forEach(r => {
+                if (kind === 'category') {
+                    if (oldVal && r.particulars === oldVal) {
+                        if (newVal) {
+                            r.particulars = newVal;
+                            if (newGroup) r.drCr = newGroup;
+                        } else {
+                            r.particulars = fallbackCat;
+                            r.drCr = (appData.categoryGroups && appData.categoryGroups[fallbackCat]) || 'Dr';
+                        }
+                    }
+                } else if (kind === 'app') {
+                    if (oldVal && r.type === oldVal) {
+                        r.type = newVal || (r.bankId === 'cash_drawer' ? 'Cash' : fallbackApp);
+                    }
+                }
+            });
+            const mrModal = document.getElementById('modal-multi-record');
+            if (mrModal && !mrModal.classList.contains('hidden') && typeof renderMultiRecordTable === 'function') {
+                renderMultiRecordTable();
+                if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') lucide.createIcons();
+            }
+        }
+
+        function promptCustomParticular(multiRowIdx = null) {
+            activeMultiRecordRowIdx = typeof multiRowIdx === 'number' ? multiRowIdx : null;
             customPromptTarget = 'particulars';
             document.getElementById('custom-modal-title').textContent = 'Add Custom Category';
             document.getElementById('custom-modal-label').textContent = 'Category Name *';
             document.getElementById('custom-modal-input').value = '';
             document.getElementById('custom-group-container').classList.remove('hidden');
             document.getElementById('modal-custom-prompt').classList.remove('hidden');
+            setTimeout(() => document.getElementById('custom-modal-input')?.focus(), 50);
         }
 
-        function promptRemoveCategory() {
+        function promptRemoveCategory(multiRowIdx = null) {
+            activeManageModeType = 'category';
+            activeMultiRecordRowIdx = typeof multiRowIdx === 'number' ? multiRowIdx : null;
             const selectEl = document.getElementById('remove-mode-select');
             selectEl.innerHTML = '';
             appData.particularsList.forEach(p => {
@@ -10145,21 +10253,38 @@ Object.assign(BASE_EN_I18N, {
                     selectEl.innerHTML += `<option value="${p}">${p}</option>`;
                 }
             });
-            document.getElementById('remove-modal-title').textContent = 'Remove Custom Category';
-            document.getElementById('remove-modal-label').textContent = 'Select Category to Remove *';
+            if (!selectEl.options.length) {
+                showToast("No custom categories available to edit or remove.");
+                return;
+            }
+            if (activeMultiRecordRowIdx !== null && multiRecordRows[activeMultiRecordRowIdx]) {
+                const curCat = multiRecordRows[activeMultiRecordRowIdx].particulars;
+                if ([...selectEl.options].some(o => o.value === curCat)) selectEl.value = curCat;
+            } else {
+                const curManualCat = document.getElementById('txn-particulars')?.value;
+                if (curManualCat && [...selectEl.options].some(o => o.value === curManualCat)) selectEl.value = curManualCat;
+            }
+            document.getElementById('remove-modal-title').textContent = 'Edit / Remove Custom Category';
+            document.getElementById('remove-modal-label').textContent = 'Select Category *';
+            toggleRemoveModalEditBox(false);
             document.getElementById('modal-remove-mode').classList.remove('hidden');
+            if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') lucide.createIcons();
         }
 
-        function promptCustomTxnType() {
+        function promptCustomTxnType(multiRowIdx = null) {
+            activeMultiRecordRowIdx = typeof multiRowIdx === 'number' ? multiRowIdx : null;
             customPromptTarget = 'type';
             document.getElementById('custom-modal-title').textContent = 'Add Custom Application';
             document.getElementById('custom-modal-label').textContent = 'Application Name *';
             document.getElementById('custom-modal-input').value = '';
             document.getElementById('custom-group-container').classList.add('hidden');
             document.getElementById('modal-custom-prompt').classList.remove('hidden');
+            setTimeout(() => document.getElementById('custom-modal-input')?.focus(), 50);
         }
 
-        function promptRemoveTxnType() {
+        function promptRemoveTxnType(multiRowIdx = null) {
+            activeManageModeType = 'app';
+            activeMultiRecordRowIdx = typeof multiRowIdx === 'number' ? multiRowIdx : null;
             const selectEl = document.getElementById('remove-mode-select');
             selectEl.innerHTML = '';
             appData.txnTypesList.forEach(t => {
@@ -10167,12 +10292,120 @@ Object.assign(BASE_EN_I18N, {
                     selectEl.innerHTML += `<option value="${t}">${t}</option>`;
                 }
             });
-            document.getElementById('remove-modal-title').textContent = 'Remove Application Mode';
-            document.getElementById('remove-modal-label').textContent = 'Select Mode to Remove *';
+            if (!selectEl.options.length) {
+                showToast("No custom application modes available to edit or remove.");
+                return;
+            }
+            if (activeMultiRecordRowIdx !== null && multiRecordRows[activeMultiRecordRowIdx]) {
+                const curApp = multiRecordRows[activeMultiRecordRowIdx].type;
+                if ([...selectEl.options].some(o => o.value === curApp)) selectEl.value = curApp;
+            } else {
+                const curManualApp = document.getElementById('txn-type')?.value;
+                if (curManualApp && [...selectEl.options].some(o => o.value === curManualApp)) selectEl.value = curManualApp;
+            }
+            document.getElementById('remove-modal-title').textContent = 'Edit / Remove Application Mode';
+            document.getElementById('remove-modal-label').textContent = 'Select Application Mode *';
+            toggleRemoveModalEditBox(false);
             document.getElementById('modal-remove-mode').classList.remove('hidden');
+            if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') lucide.createIcons();
+        }
+
+        function toggleRemoveModalEditBox(show) {
+            const box = document.getElementById('remove-modal-edit-box');
+            const groupWrap = document.getElementById('remove-modal-edit-group-wrap');
+            const selectEl = document.getElementById('remove-mode-select');
+            const renameInput = document.getElementById('remove-modal-rename-input');
+            const renameGroup = document.getElementById('remove-modal-rename-group');
+            if (!box) return;
+            if (!show) {
+                box.classList.add('hidden');
+                return;
+            }
+            const selectedVal = selectEl?.value || '';
+            if (!selectedVal) return;
+            if (renameInput) renameInput.value = selectedVal;
+            if (activeManageModeType === 'category') {
+                if (groupWrap) groupWrap.classList.remove('hidden');
+                if (renameGroup) renameGroup.value = (appData.categoryGroups && appData.categoryGroups[selectedVal]) || 'Dr';
+            } else {
+                if (groupWrap) groupWrap.classList.add('hidden');
+            }
+            box.classList.remove('hidden');
+            setTimeout(() => renameInput?.focus(), 50);
+        }
+
+        function onRemoveModalSelectionChange() {
+            const box = document.getElementById('remove-modal-edit-box');
+            if (box && !box.classList.contains('hidden')) {
+                toggleRemoveModalEditBox(true);
+            }
+        }
+
+        function confirmEditModeFromRemoveModal() {
+            const selectEl = document.getElementById('remove-mode-select');
+            const oldVal = selectEl?.value;
+            const newVal = (document.getElementById('remove-modal-rename-input')?.value || '').trim();
+            if (!oldVal || !newVal) {
+                showToast("Please enter a valid name.");
+                return;
+            }
+            if (oldVal === 'Cash' || oldVal === 'General Payment' || oldVal === 'General Receipt') {
+                showToast("System defaults cannot be renamed.");
+                return;
+            }
+
+            if (activeManageModeType === 'category') {
+                const newGroup = document.getElementById('remove-modal-rename-group')?.value || 'Dr';
+                if (newVal !== oldVal && appData.particularsList.includes(newVal)) {
+                    showToast(`Category "${newVal}" already exists!`);
+                    return;
+                }
+                const idx = appData.particularsList.indexOf(oldVal);
+                if (idx !== -1) appData.particularsList[idx] = newVal;
+                delete appData.categoryGroups[oldVal];
+                appData.categoryGroups[newVal] = newGroup;
+                if (appData.categoryChargeHeadsMap && appData.categoryChargeHeadsMap[oldVal]) {
+                    if (newVal !== oldVal) {
+                        appData.categoryChargeHeadsMap[newVal] = appData.categoryChargeHeadsMap[oldVal];
+                        delete appData.categoryChargeHeadsMap[oldVal];
+                    }
+                }
+                appData.transactions.forEach(t => {
+                    if (t.particulars === oldVal) t.particulars = newVal;
+                });
+                saveData();
+                populateDropdowns();
+                const partSelect = document.getElementById('txn-particulars');
+                if (partSelect) {
+                    partSelect.value = newVal;
+                    onCategoryChanged();
+                }
+                syncMultiRecordRowsAfterOptionChange('category', oldVal, newVal, newGroup);
+                showToast(`Category renamed to "${newVal}"!`);
+            } else {
+                if (newVal !== oldVal && appData.txnTypesList.includes(newVal)) {
+                    showToast(`Application mode "${newVal}" already exists!`);
+                    return;
+                }
+                const idx = appData.txnTypesList.indexOf(oldVal);
+                if (idx !== -1) appData.txnTypesList[idx] = newVal;
+                appData.transactions.forEach(t => {
+                    if (t.type === oldVal) t.type = newVal;
+                });
+                saveData();
+                populateDropdowns();
+                const txnTypeSelect = document.getElementById('txn-type');
+                if (txnTypeSelect) txnTypeSelect.value = newVal;
+                syncMultiRecordRowsAfterOptionChange('app', oldVal, newVal, null);
+                showToast(`Application renamed to "${newVal}"!`);
+            }
+
+            closeRemoveModeModal();
         }
 
         function closeRemoveModeModal() {
+            toggleRemoveModalEditBox(false);
+            activeMultiRecordRowIdx = null;
             document.getElementById('modal-remove-mode').classList.add('hidden');
         }
 
@@ -10187,15 +10420,19 @@ Object.assign(BASE_EN_I18N, {
 
             if (appData.txnTypesList.includes(targetVal)) {
                 appData.txnTypesList = appData.txnTypesList.filter(t => t !== targetVal);
+                saveData();
+                populateDropdowns();
+                syncMultiRecordRowsAfterOptionChange('app', targetVal, null, null);
                 showToast(`Application mode "${targetVal}" removed!`);
             } else if (appData.particularsList.includes(targetVal)) {
                 appData.particularsList = appData.particularsList.filter(p => p !== targetVal);
                 delete appData.categoryGroups[targetVal];
+                saveData();
+                populateDropdowns();
+                syncMultiRecordRowsAfterOptionChange('category', targetVal, null, null);
                 showToast(`Category "${targetVal}" removed!`);
             }
 
-            saveData();
-            populateDropdowns();
             closeRemoveModeModal();
         }
 
@@ -10229,14 +10466,33 @@ Object.assign(BASE_EN_I18N, {
                     partSelect.value = val;
                     onCategoryChanged();
                 }
+                if (activeMultiRecordRowIdx !== null && multiRecordRows[activeMultiRecordRowIdx]) {
+                    multiRecordRows[activeMultiRecordRowIdx].particulars = val;
+                    multiRecordRows[activeMultiRecordRowIdx].drCr = groupVal;
+                }
+                const mrModal = document.getElementById('modal-multi-record');
+                if (mrModal && !mrModal.classList.contains('hidden') && typeof renderMultiRecordTable === 'function') {
+                    renderMultiRecordTable();
+                    if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') lucide.createIcons();
+                }
+                activeMultiRecordRowIdx = null;
             } else if (customPromptTarget === 'type') {
                 if (!appData.txnTypesList.includes(val)) {
                     appData.txnTypesList.push(val);
-                    saveData();
-                    populateDropdowns();
-                    const txnTypeSelect = document.getElementById('txn-type');
-                    if (txnTypeSelect) txnTypeSelect.value = val;
                 }
+                saveData();
+                populateDropdowns();
+                const txnTypeSelect = document.getElementById('txn-type');
+                if (txnTypeSelect) txnTypeSelect.value = val;
+                if (activeMultiRecordRowIdx !== null && multiRecordRows[activeMultiRecordRowIdx] && multiRecordRows[activeMultiRecordRowIdx].bankId !== 'cash_drawer') {
+                    multiRecordRows[activeMultiRecordRowIdx].type = val;
+                }
+                const mrModal = document.getElementById('modal-multi-record');
+                if (mrModal && !mrModal.classList.contains('hidden') && typeof renderMultiRecordTable === 'function') {
+                    renderMultiRecordTable();
+                    if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') lucide.createIcons();
+                }
+                activeMultiRecordRowIdx = null;
             } else if (customPromptTarget === 'bankName') {
                 if (!appData.customBankNames.includes(val)) {
                     appData.customBankNames.push(val);
@@ -10597,14 +10853,24 @@ Object.assign(BASE_EN_I18N, {
                         </td>
                         ${sourceSelectHtml}
                         <td class="p-1.5 border border-slate-300">
-                            <select data-mr-field="particulars" onchange="updateMultiRowField(${idx}, 'particulars', this.value)" class="w-full bg-white border border-slate-300 rounded px-1.5 py-1 text-xs font-bold text-slate-900">
-                                ${catOpts}
-                            </select>
+                            <div class="flex items-center space-x-1">
+                                <select data-mr-field="particulars" onchange="updateMultiRowField(${idx}, 'particulars', this.value)" class="w-full min-w-[115px] bg-white border border-slate-300 rounded px-1.5 py-1 text-xs font-bold text-slate-900">
+                                    ${catOpts}
+                                </select>
+                                <button type="button" onclick="promptCustomParticular(${idx})" title="Add Custom Category" class="shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded px-1.5 py-1 text-xs leading-none shadow-sm">+</button>
+                                <button type="button" onclick="promptRemoveCategory(${idx})" title="Edit / Remove Category" class="shrink-0 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded px-1.5 py-1 text-[10px] leading-none">✎</button>
+                            </div>
                         </td>
                         <td class="p-1.5 border border-slate-300">
-                            <select data-mr-field="type" ${isCashSource ? 'disabled' : ''} onchange="updateMultiRowField(${idx}, 'type', this.value)" class="w-full bg-white border border-slate-300 rounded px-1.5 py-1 text-xs text-slate-900">
-                                ${appOpts}
-                            </select>
+                            <div class="flex items-center space-x-1">
+                                <select data-mr-field="type" ${isCashSource ? 'disabled' : ''} onchange="updateMultiRowField(${idx}, 'type', this.value)" class="w-full min-w-[110px] bg-white border border-slate-300 rounded px-1.5 py-1 text-xs text-slate-900">
+                                    ${appOpts}
+                                </select>
+                                ${!isCashSource ? `
+                                    <button type="button" onclick="promptCustomTxnType(${idx})" title="Add Custom Application" class="shrink-0 bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold rounded px-1.5 py-1 text-xs leading-none shadow-sm">+</button>
+                                    <button type="button" onclick="promptRemoveTxnType(${idx})" title="Edit / Remove Application" class="shrink-0 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold rounded px-1.5 py-1 text-[10px] leading-none">✎</button>
+                                ` : ''}
+                            </div>
                         </td>
                         <td class="p-1.5 border border-slate-300">
                             <input type="text" data-mr-field="name" value="${row.name}" placeholder="Merchant / Payer..."
