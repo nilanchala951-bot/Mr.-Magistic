@@ -843,7 +843,7 @@
                             <div class="grid grid-cols-2 gap-2">
                                 <div>
                                     <label class="block text-[9px] text-indigo-200 mb-0.5">Month (1-12)</label>
-                                    <select id="fast-target-month" onchange="this.dataset.userPicked='true'" class="w-full bg-slate-900 border border-indigo-500/40 rounded-lg px-2 py-1 text-xs text-white focus:outline-none">
+                                    <select id="fast-target-month" onchange="this.dataset.userPicked='true'; onManualPeriodChanged();" class="w-full bg-slate-900 border border-indigo-500/40 rounded-lg px-2 py-1 text-xs text-white focus:outline-none">
                                         <option value="01">01 - January</option>
                                         <option value="02">02 - February</option>
                                         <option value="03">03 - March</option>
@@ -863,13 +863,13 @@
                                         <label class="text-[9px] text-indigo-200">Year</label>
                                         <button type="button" onclick="promptCustomYear()" class="text-[9px] text-brand-400 hover:underline">+ Add</button>
                                     </div>
-                                    <select id="fast-target-year" class="w-full bg-slate-900 border border-indigo-500/40 rounded-lg px-2 py-1 text-xs text-white focus:outline-none"></select>
+                                    <select id="fast-target-year" onchange="this.dataset.userPicked='true'; onManualPeriodChanged();" class="w-full bg-slate-900 border border-indigo-500/40 rounded-lg px-2 py-1 text-xs text-white focus:outline-none"></select>
                                 </div>
                             </div>
                         </div>
 
                         <div class="relative">
-                            <input type="text" id="txn-datetime" onblur="autoFormatDateInput()" class="w-full bg-slate-800 border border-slate-700 rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-white focus:outline-none focus:border-brand-500" placeholder="Enter DD 1-31 (e.g. 25)">
+                            <input type="text" id="txn-datetime" onfocus="handleManualDateTouch(this)" onclick="handleManualDateTouch(this)" onblur="autoFormatDateInput()" class="w-full bg-slate-800 border border-slate-700 rounded-xl pl-3.5 pr-10 py-2.5 text-sm text-white focus:outline-none focus:border-brand-500" placeholder="Enter DD 1-31 (e.g. 25)">
                             <button type="button" onclick="startFieldVoiceInput('txn-datetime')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-rose-400 hover:text-rose-300 p-1.5 rounded-lg bg-rose-500/10 flex items-center justify-center transition" title="Record Date by Voice">
                                 <i data-lucide="mic" class="w-4 h-4"></i>
                             </button>
@@ -5019,6 +5019,42 @@ Object.assign(BASE_EN_I18N, {
                         inputEl.value = `${String(d).padStart(2, '0')}-${String(m).padStart(2, '0')}-${String(y).padStart(4, '0')}`;
                     }
                 }
+            }
+        }
+
+        function onManualPeriodChanged() {
+            const inputEl = document.getElementById('txn-datetime');
+            const monthSel = document.getElementById('fast-target-month');
+            const yearSel = document.getElementById('fast-target-year');
+            if (!inputEl || !monthSel || !yearSel) return;
+
+            const mm = monthSel.value;
+            const yyyy = yearSel.value;
+            const maxDays = getMaxDaysInMonth(mm, yyyy);
+
+            const isFastEnabled = document.getElementById('fast-entry-toggle')?.checked ?? true;
+            if (isFastEnabled) {
+                inputEl.placeholder = `Enter DD 1-${maxDays} (e.g. ${Math.min(25, maxDays)})`;
+            }
+
+            const val = inputEl.value.trim();
+            if (!val) return;
+
+            const parts = val.split('-');
+            let dayNum = parseInt(parts[0], 10);
+            if (!isNaN(dayNum)) {
+                dayNum = Math.max(1, Math.min(maxDays, dayNum));
+                inputEl.value = `${String(dayNum).padStart(2, '0')}-${mm}-${yyyy}`;
+            }
+        }
+
+        function handleManualDateTouch(inputEl) {
+            if (!inputEl) return;
+            const val = inputEl.value.trim();
+            if (!val) return;
+
+            if (document.activeElement !== inputEl || val.includes('-')) {
+                inputEl.value = '';
             }
         }
 
